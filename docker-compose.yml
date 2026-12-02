@@ -20,7 +20,7 @@ services:
       MONGO_DATABASE: "mcp_gateway"
       JWT_SECRET: "${JWT_SECRET:-change-me-in-production}"
       GROQ_API_KEY: "${GROQ_API_KEY:-}"
-      GROQ_MODELS: "${GROQ_MODELS:-llama-3.3-70b-versatile,qwen/qwen3-32b}"
+      GROQ_MODELS: "${GROQ_MODELS:-openai/gpt-oss-120b,qwen/qwen3.8-27b}"
       GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
       ALLOWED_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080"
 

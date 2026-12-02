@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 import yaml
 
-DEFAULT_MODELS = ["llama-3.3-70b-versatile", "qwen/qwen3-32b"]
+DEFAULT_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 

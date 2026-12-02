@@ -149,7 +149,7 @@ Settings come from `config.yaml`, and **environment variables always win**.
 | `GROQ_API_KEY` | — | LLM API key. `/api/chat` is disabled without it |
 | `LLM_API_KEY` | — | Alias for `GROQ_API_KEY` |
 | `LLM_BASE_URL` | Groq chat completions | Any OpenAI-compatible `/chat/completions` URL |
-| `GROQ_MODELS` | `llama-3.3-70b-versatile,qwen/qwen3-32b` | Comma-separated model fallback list |
+| `GROQ_MODELS` | `openai/gpt-oss-120b,qwen/qwen3.8-27b` | Comma-separated model fallback list |
 | `MONGO_URI` | empty | MongoDB connection string. Empty = auth/history disabled |
 | `MONGO_DATABASE` | `mcp_gateway` | MongoDB database name |
 | `JWT_SECRET` | empty | Signs JWTs. **Required** when `MONGO_URI` is set |
@@ -291,6 +291,7 @@ The port is behaviour-compatible but deliberately fixes issues in the original:
 | `/api/chat` returns 503 | Set `GROQ_API_KEY` in `.env` and restart |
 | `JWT_SECRET is required` on startup | Set `JWT_SECRET`, or clear `MONGO_URI` to run without auth |
 | GitHub tools rate-limited | Set `GITHUB_TOKEN` |
+| Chat error says a model does not exist | Providers retire models. List the current ones with `curl https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_API_KEY"` and update `GROQ_MODELS` |
 | Port already in use | Change `PORT` or stop the other process |
 | Auth modal keeps appearing | Enable cookies/localStorage, or clear the stored token and sign in again |
 

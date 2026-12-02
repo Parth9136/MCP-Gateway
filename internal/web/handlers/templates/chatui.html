@@ -55,6 +55,10 @@
       background: rgba(210,153,34,.12); border: 1px solid rgba(210,153,34,.4);
       color: #f0c674; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 12px;
     }
+    .banner.offline {
+      background: rgba(248,81,73,.12); border-color: rgba(248,81,73,.45); color: #ffa39d;
+    }
+    .banner code { background: rgba(0,0,0,.28); padding: 1px 5px; border-radius: 4px; }
     .hidden { display: none !important; }
     .messages { flex: 1 1 auto; overflow-y: auto; padding: 6px 2px 18px; scroll-behavior: smooth; }
     .empty-state { margin: 8vh auto 0; max-width: 640px; text-align: center; }
@@ -164,6 +168,9 @@
     </div>
 
     <div class="banner hidden" id="ai-banner"></div>
+    <div class="banner offline hidden" id="offline-banner">
+      Gateway is offline. Start it with <code>python -m gateway.main</code> (or press F5 in VS Code), keep that terminal open, then reload this page.
+    </div>
 
     <div class="messages" id="messages">
       <div class="empty-state" id="empty-state">
@@ -207,6 +214,7 @@
       var input = document.getElementById("input");
       var sendButton = document.getElementById("send");
       var banner = document.getElementById("ai-banner");
+      var offlineBanner = document.getElementById("offline-banner");
       var composer = document.getElementById("composer");
       var fileInput = document.getElementById("file-input");
       var attachButton = document.getElementById("attach");
@@ -214,6 +222,17 @@
       var docName = document.getElementById("doc-name");
       var activeDocument = "";
       var uploading = false;
+
+      async function checkServer() {
+        try {
+          var response = await fetch("/health", { cache: "no-store" });
+          offlineBanner.classList.toggle("hidden", response.ok);
+          return response.ok;
+        } catch (ignored) {
+          offlineBanner.classList.remove("hidden");
+          return false;
+        }
+      }
 
       function scrollToBottom() {
         messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -336,6 +355,13 @@
           return;
         }
 
+        if (!(await checkServer())) {
+          hideEmpty();
+          addMessage("assistant", "⚠️ The gateway is not running, so the file cannot be uploaded. Start it with python -m gateway.main (or press F5 in VS Code), keep that terminal open, then reload this page.", null);
+          fileInput.value = "";
+          return;
+        }
+
         uploading = true;
         attachButton.disabled = true;
         hideEmpty();
@@ -410,6 +436,11 @@
         text = (text || "").trim();
         if (!text || sending || uploading) return;
 
+        if (!(await checkServer())) {
+          addMessage("assistant", "⚠️ The gateway is not running. Start it with python -m gateway.main (or press F5 in VS Code), then try again.", null);
+          return;
+        }
+
         var outgoing = text;
         if (activeDocument && text.toLowerCase().indexOf(activeDocument.toLowerCase()) === -1) {
           outgoing = text + "\n\n(document: " + activeDocument + ")";
@@ -478,6 +509,9 @@
 
       document.addEventListener("DOMContentLoaded", function () {
         if (window.GATEWAY_HEALTH) applyHealth(window.GATEWAY_HEALTH);
+
+        checkServer();
+        setInterval(checkServer, 8000);
 
         composer.addEventListener("submit", function (event) {
           event.preventDefault();

@@ -58,6 +58,7 @@ All eight servers are started as background uvicorn threads inside the gateway p
 - **MCP-compatible API** (`initialize`, `tools/list`, `tools/call`) over `POST /mcp/message`.
 - **Dashboard** with live server status, tool list, request stats and recent request logs.
 - **Chat UI** with tool chips, latency, expandable tool details, sessions and suggestions.
+- **Document upload from the chat page** — paperclip button, drag-and-drop, or the “Upload a document” card — then ask questions about the uploaded file.
 - **Optional auth**: email/password signup + login, bcrypt hashing, JWT bearer tokens, per-user data isolation.
 - **Optional persistence**: MongoDB for users, aggregated stats and chat history; SQLite for notes and documents.
 - **Per-user rate limiting** on auth endpoints.

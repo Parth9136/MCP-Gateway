@@ -133,6 +133,21 @@ def test_document_store(tmp_path):
     store.close()
 
 
+def test_documents_upload_endpoint(tmp_path):
+    from servers.documents.server import create_app as create_documents_app
+
+    client = TestClient(create_documents_app(tmp_path))
+    response = client.post(
+        "/upload?name=refund-policy.txt",
+        content=b"Refund policy: returns are accepted within 30 days. Contact support@example.com.",
+        headers={"Content-Type": "text/plain"},
+    )
+    assert response.status_code == 200
+    assert response.json()["document"] == "refund-policy.txt"
+    assert response.json()["chunks"] >= 1
+    assert client.get("/documents").json()["count"] == 1
+
+
 def test_mcp_common_app():
     async def echo(args, user):
         return f"hello {args.get('name')} from {user or 'anonymous'}"

@@ -107,7 +107,7 @@ When MongoDB is not configured, the app sets `auth = None` and `chat_store = Non
   - `chat.py` — validates input, loads history, runs `AIManager.run_agent`, persists the answer, returns `{answer, tools_used, steps, latency_ms, session_id}`.
   - `upload.py` — streams raw uploads to the documents server (25 MB cap).
   - `auth.py` — signup/login.
-  - `templates/dashboard.html`, `templates/chatui.html`, `static/auth.js` — no build step, plain HTML/CSS/JS.
+  - `templates/dashboard.html`, `templates/chatui.html`, `static/auth.js` — no build step, plain HTML/CSS/JS. The chat composer has a paperclip button plus drag-and-drop; an upload posts the raw file to `/api/upload`, shows an “active document” chip, and appends that filename to follow-up messages so the agent routes them to `ask_document`.
 
 ### `servers`
 

@@ -111,6 +111,27 @@
     }
     .send:hover { background: #2f81f7; }
     .send:disabled { opacity: .55; cursor: default; }
+    .attach {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      width: 38px; height: 38px; border-radius: 9px; font-size: 17px; cursor: pointer;
+      display: grid; place-items: center; flex: 0 0 auto;
+    }
+    .attach:hover { background: #14283a; color: var(--text); }
+    .attach:disabled { opacity: .45; cursor: default; }
+    .composer.dragging { border-color: var(--blue); background: #0b2236; }
+    .doc-row { display: flex; padding: 0 2px 8px; }
+    .doc-chip {
+      display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+      background: rgba(31,111,235,.14); border: 1px solid rgba(31,111,235,.38);
+      color: #9ecbff; border-radius: 999px; padding: 5px 6px 5px 11px; font-size: 12px;
+    }
+    .doc-chip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+    .doc-chip button {
+      background: transparent; border: 0; color: #9ecbff; font-size: 16px;
+      line-height: 1; cursor: pointer; padding: 0 3px;
+    }
+    .doc-chip button:hover { color: #fff; }
+    .suggestion.upload { grid-column: 1 / -1; }
     .hint { color: #5b7085; font-size: 11px; text-align: center; margin-top: 8px; }
     @media (max-width: 700px) {
       nav { display: none; }
@@ -155,16 +176,22 @@
           <button class="suggestion" data-q="Summarize the top technology news today">Tech headlines<span>Google News RSS</span></button>
           <button class="suggestion" data-q="Search the web for the latest SpaceX launch">Web search<span>DuckDuckGo instant answers</span></button>
           <button class="suggestion" data-q="Save a note titled Groceries with content milk, eggs, bread">Save a note<span>SQLite-backed notes</span></button>
+          <button class="suggestion upload" id="upload-suggestion" type="button">Upload a document<span>PDF, DOCX, TXT, MD, CSV or JSON — then ask questions about it</span></button>
         </div>
       </div>
     </div>
 
     <div class="composer-wrap">
+      <div class="doc-row hidden" id="doc-row">
+        <span class="doc-chip">📄 <span class="name" id="doc-name"></span><button id="doc-remove" type="button" title="Remove document" aria-label="Remove document">&times;</button></span>
+      </div>
       <form class="composer" id="composer">
+        <input type="file" id="file-input" class="hidden" accept=".txt,.md,.csv,.json,.pdf,.docx,text/plain,text/markdown,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        <button class="attach" id="attach" type="button" title="Upload a document (PDF, DOCX, TXT, MD, CSV, JSON)" aria-label="Upload a document">📎</button>
         <textarea id="input" rows="1" placeholder="Ask anything — weather, GitHub, crypto, news, docs..."></textarea>
         <button class="send" id="send" type="submit">Send</button>
       </form>
-      <div class="hint">Enter to send · Shift + Enter for a new line · answers may use multiple tools</div>
+      <div class="hint">Enter to send · Shift + Enter for a new line · 📎 upload a PDF/DOCX/TXT to ask about it</div>
     </div>
   </main>
 
@@ -180,6 +207,13 @@
       var input = document.getElementById("input");
       var sendButton = document.getElementById("send");
       var banner = document.getElementById("ai-banner");
+      var composer = document.getElementById("composer");
+      var fileInput = document.getElementById("file-input");
+      var attachButton = document.getElementById("attach");
+      var docRow = document.getElementById("doc-row");
+      var docName = document.getElementById("doc-name");
+      var activeDocument = "";
+      var uploading = false;
 
       function scrollToBottom() {
         messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -278,6 +312,56 @@
         return wrapper;
       }
 
+      function setActiveDocument(name) {
+        activeDocument = name || "";
+        if (activeDocument) {
+          docName.textContent = activeDocument;
+          docRow.classList.remove("hidden");
+        } else {
+          docName.textContent = "";
+          docRow.classList.add("hidden");
+        }
+      }
+
+      async function uploadFile(file) {
+        if (!file || uploading) return;
+
+        uploading = true;
+        attachButton.disabled = true;
+        hideEmpty();
+        var status = addMessage("assistant", "Uploading " + file.name + "...", null);
+        var statusBody = status.querySelector(".bubble .body");
+
+        try {
+          var response = await apiFetch("/api/upload?name=" + encodeURIComponent(file.name), {
+            method: "POST",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file,
+          });
+          var data = {};
+          try {
+            data = await response.json();
+          } catch (ignored) {}
+          if (!response.ok) {
+            statusBody.textContent = "⚠️ Upload failed: " + (data.error || data.detail || ("HTTP " + response.status));
+            return;
+          }
+          var name = data.document || file.name;
+          setActiveDocument(name);
+          var detail = data.chunks
+            ? " (" + data.chunks + " chunk" + (data.chunks === 1 ? "" : "s") + " indexed)"
+            : "";
+          statusBody.textContent = "📄 " + name + " is ready" + detail + ". Ask me anything about it.";
+          input.focus();
+        } catch (exc) {
+          statusBody.textContent = "⚠️ Upload failed: " + exc.message;
+        } finally {
+          uploading = false;
+          attachButton.disabled = false;
+          fileInput.value = "";
+        }
+      }
+
       async function ensureSession() {
         if (sessionId) return sessionId;
         try {
@@ -300,7 +384,12 @@
 
       async function send(text) {
         text = (text || "").trim();
-        if (!text || sending) return;
+        if (!text || sending || uploading) return;
+
+        var outgoing = text;
+        if (activeDocument && text.toLowerCase().indexOf(activeDocument.toLowerCase()) === -1) {
+          outgoing = text + "\n\n(document: " + activeDocument + ")";
+        }
 
         sending = true;
         sendButton.disabled = true;
@@ -315,7 +404,7 @@
           var response = await apiFetch("/api/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, session_id: sid }),
+            body: JSON.stringify({ message: outgoing, session_id: sid }),
           });
           var data = {};
           try {
@@ -342,6 +431,7 @@
 
       function newChat() {
         sessionId = null;
+        setActiveDocument("");
         messagesEl.querySelectorAll(".msg").forEach(function (node) { node.remove(); });
         if (emptyState) emptyState.classList.remove("hidden");
         input.value = "";
@@ -365,9 +455,45 @@
       document.addEventListener("DOMContentLoaded", function () {
         if (window.GATEWAY_HEALTH) applyHealth(window.GATEWAY_HEALTH);
 
-        document.getElementById("composer").addEventListener("submit", function (event) {
+        composer.addEventListener("submit", function (event) {
           event.preventDefault();
           send(input.value);
+        });
+
+        attachButton.addEventListener("click", function () {
+          fileInput.click();
+        });
+
+        fileInput.addEventListener("change", function () {
+          if (fileInput.files && fileInput.files[0]) uploadFile(fileInput.files[0]);
+        });
+
+        document.getElementById("doc-remove").addEventListener("click", function () {
+          setActiveDocument("");
+          input.focus();
+        });
+
+        document.getElementById("upload-suggestion").addEventListener("click", function () {
+          fileInput.click();
+        });
+
+        ["dragenter", "dragover"].forEach(function (name) {
+          composer.addEventListener(name, function (event) {
+            event.preventDefault();
+            composer.classList.add("dragging");
+          });
+        });
+
+        ["dragleave", "drop"].forEach(function (name) {
+          composer.addEventListener(name, function (event) {
+            event.preventDefault();
+            composer.classList.remove("dragging");
+          });
+        });
+
+        composer.addEventListener("drop", function (event) {
+          var files = event.dataTransfer && event.dataTransfer.files;
+          if (files && files.length) uploadFile(files[0]);
         });
 
         input.addEventListener("keydown", function (event) {
@@ -385,8 +511,10 @@
         document.getElementById("new-chat").addEventListener("click", newChat);
 
         document.querySelectorAll(".suggestion").forEach(function (button) {
+          var question = button.getAttribute("data-q");
+          if (!question) return;
           button.addEventListener("click", function () {
-            send(button.getAttribute("data-q") || button.textContent);
+            send(question);
           });
         });
 

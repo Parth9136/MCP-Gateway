@@ -147,6 +147,14 @@ def test_documents_upload_endpoint(tmp_path):
     assert response.json()["chunks"] >= 1
     assert client.get("/documents").json()["count"] == 1
 
+    broken = client.post(
+        "/upload?name=broken.pdf",
+        content=b"%PDF-1.4 this is not a real pdf",
+        headers={"Content-Type": "application/pdf"},
+    )
+    assert broken.status_code == 400
+    assert broken.json()
+
 
 def test_mcp_common_app():
     async def echo(args, user):

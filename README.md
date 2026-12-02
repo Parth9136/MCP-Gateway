@@ -295,6 +295,9 @@ The port is behaviour-compatible but deliberately fixes issues in the original:
 | Chat error says a model does not exist | Providers retire models. List the current ones with `curl https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_API_KEY"` and update `GROQ_MODELS` |
 | Port already in use | Change `PORT` or stop the other process |
 | Auth modal keeps appearing | Enable cookies/localStorage, or clear the stored token and sign in again |
+| Upload says **“Failed to fetch”** | The browser could not reach the gateway. Make sure `python -m gateway.main` is still running (press F5 again if it stopped), then retry. The gateway log now prints every upload with its size and result. |
+| Upload says **“PDF has no extractable text”** | The PDF is a scan (images only). Upload a text-based PDF, a `.docx`, or paste the text into a `.txt` file. |
+| Upload says **“file too large”** | The limit is 25 MB per file. |
 
 ---
 

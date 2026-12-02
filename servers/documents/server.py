@@ -185,10 +185,16 @@ def create_app(data_dir: Path | None = None):
             raise HTTPException(400, "empty file")
 
         name = Path(name).name
+
+        # Extraction is CPU-heavy for large/scanned PDFs; keep it off the event
+        # loop so health checks and other requests stay responsive.
         try:
-            text = _extract_text(data, name, content_type)
+            text = await asyncio.to_thread(_extract_text, data, name, content_type)
         except ToolError as exc:
             raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:  # malformed PDF/DOCX must not kill the connection
+            raise HTTPException(400, f"could not read {name}: {exc}") from exc
+
         try:
             _, chunks = await asyncio.to_thread(store.add_document, name, text)
         except ValueError as exc:

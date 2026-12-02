@@ -323,8 +323,18 @@
         }
       }
 
+      var MAX_UPLOAD = 25 * 1024 * 1024;
+
       async function uploadFile(file) {
         if (!file || uploading) return;
+
+        if (file.size > MAX_UPLOAD) {
+          hideEmpty();
+          var sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+          addMessage("assistant", "⚠️ " + file.name + " is " + sizeMb + " MB. The upload limit is 25 MB.", null);
+          fileInput.value = "";
+          return;
+        }
 
         uploading = true;
         attachButton.disabled = true;
@@ -333,11 +343,22 @@
         var statusBody = status.querySelector(".bubble .body");
 
         try {
-          var response = await apiFetch("/api/upload?name=" + encodeURIComponent(file.name), {
-            method: "POST",
-            headers: { "Content-Type": file.type || "application/octet-stream" },
-            body: file,
-          });
+          var response;
+          try {
+            response = await apiFetch("/api/upload?name=" + encodeURIComponent(file.name), {
+              method: "POST",
+              headers: { "Content-Type": file.type || "application/octet-stream" },
+              body: file,
+            });
+          } catch (networkError) {
+            // Some browsers/proxies reject raw-body uploads. Retry as a
+            // standard multipart form before giving up.
+            console.warn("Raw upload failed, retrying as multipart", networkError);
+            var form = new FormData();
+            form.append("file", file, file.name);
+            form.append("name", file.name);
+            response = await apiFetch("/api/upload", { method: "POST", body: form });
+          }
           var data = {};
           try {
             data = await response.json();
@@ -354,7 +375,10 @@
           statusBody.textContent = "📄 " + name + " is ready" + detail + ". Ask me anything about it.";
           input.focus();
         } catch (exc) {
-          statusBody.textContent = "⚠️ Upload failed: " + exc.message;
+          console.error("Upload failed", exc);
+          statusBody.textContent =
+            "⚠️ Upload failed: " + exc.message +
+            ". Check that the gateway is still running, then try again.";
         } finally {
           uploading = false;
           attachButton.disabled = false;

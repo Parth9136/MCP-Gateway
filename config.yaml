@@ -1,0 +1,56 @@
+# MCP Gateway configuration (Python port of the Go reference project).
+
+gateway:
+  port: 8080
+  name: "MCP Gateway"
+
+# Leave uri empty to run without MongoDB. Auth and persistent chat history are
+# then disabled and conversations stay in memory.
+mongodb:
+  uri: ""
+  database: "mcp_gateway"
+
+# Any OpenAI-compatible /chat/completions endpoint works. The default is Groq.
+# The API key is read from GROQ_API_KEY (or LLM_API_KEY), never from this file.
+llm:
+  base_url: "https://api.groq.com/openai/v1/chat/completions"
+  models:
+    - "llama-3.3-70b-versatile"
+    - "qwen/qwen3-32b"
+
+auth:
+  # Prefer the JWT_SECRET environment variable in production.
+  jwt_secret: ""
+
+servers:
+  - name: "weather"
+    url: "http://localhost:3001"
+    enabled: true
+
+  - name: "notes"
+    url: "http://localhost:3002"
+    enabled: true
+
+  - name: "github"
+    url: "http://localhost:3003"
+    enabled: true
+
+  - name: "crypto"
+    url: "http://localhost:3004"
+    enabled: true
+
+  - name: "news"
+    url: "http://localhost:3005"
+    enabled: true
+
+  - name: "url-tools"
+    url: "http://localhost:3006"
+    enabled: true
+
+  - name: "search"
+    url: "http://localhost:3007"
+    enabled: true
+
+  - name: "documents"
+    url: "http://localhost:3008"
+    enabled: true

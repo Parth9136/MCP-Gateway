@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCP Gateway · Dashboard</title>
+  <style>
+    :root {
+      --bg: #07111b;
+      --bg-soft: #0c1a27;
+      --panel: #0e1b28;
+      --panel-2: #102233;
+      --border: #1e3448;
+      --text: #e6edf3;
+      --muted: #8ba3b8;
+      --blue: #1f6feb;
+      --green: #2ea043;
+      --red: #f85149;
+      --amber: #d29922;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 600px at 10% -10%, #12304a 0%, transparent 55%), var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+    a { color: inherit; text-decoration: none; }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 17, 27, .82);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #1f6feb, #2ea043);
+      display: grid; place-items: center; font-size: 15px; font-weight: 800;
+    }
+    nav { display: flex; gap: 6px; }
+    nav a {
+      padding: 8px 13px; border-radius: 8px; font-size: 13px; color: var(--muted); font-weight: 600;
+    }
+    nav a.active, nav a:hover { background: #14283a; color: var(--text); }
+    main { max-width: 1240px; margin: 0 auto; padding: 28px; }
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+    .hero h1 { margin: 0 0 6px; font-size: 27px; }
+    .hero p { margin: 0; color: var(--muted); font-size: 14px; }
+    .chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .chip {
+      font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--muted); background: var(--panel);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .chip.on { color: #7ee787; border-color: rgba(46,160,67,.4); }
+    .chip.on .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .chip.off { color: #ffa198; border-color: rgba(248,81,73,.35); }
+    .chip.off .dot { background: var(--red); }
+    .btn {
+      background: #16324c; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #1c3d5c; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .stat {
+      background: linear-gradient(180deg, rgba(255,255,255,.03), transparent), var(--panel);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px;
+    }
+    .stat .label { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+    .stat .value { font-size: 28px; font-weight: 750; margin-top: 6px; }
+    .stat .value.green { color: #7ee787; }
+    .stat .value.red { color: #ffa198; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      margin-bottom: 22px; overflow: hidden;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 15px 18px; border-bottom: 1px solid var(--border); background: rgba(255,255,255,.015);
+    }
+    .panel-head h2 { margin: 0; font-size: 15px; }
+    .panel-head .meta { color: var(--muted); font-size: 12px; }
+    .server-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; padding: 18px; }
+    .server-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 9px; min-height: 150px;
+    }
+    .server-card.online { border-color: rgba(46,160,67,.38); }
+    .server-card.offline { border-color: rgba(248,81,73,.32); }
+    .server-head { display: flex; align-items: center; gap: 8px; }
+    .server-head strong { font-size: 14px; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #5b7085; }
+    .server-card.online .status-dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .server-card.offline .status-dot { background: var(--red); }
+    .badge {
+      margin-left: auto; font-size: 10px; text-transform: uppercase; letter-spacing: .7px;
+      color: var(--muted); border: 1px solid var(--border); padding: 3px 7px; border-radius: 999px;
+    }
+    .server-card.online .badge { color: #7ee787; border-color: rgba(46,160,67,.4); }
+    .server-card.offline .badge { color: #ffa198; border-color: rgba(248,81,73,.35); }
+    .server-url { color: var(--muted); font-size: 12px; word-break: break-all; font-family: ui-monospace, Consolas, monospace; }
+    .server-stats { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .tool-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tool-chip {
+      font-size: 11px; color: #9ecbff; background: rgba(31,111,235,.13);
+      border: 1px solid rgba(31,111,235,.3); border-radius: 6px; padding: 3px 6px;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase;
+      letter-spacing: .6px; padding: 10px 16px; border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,.015);
+    }
+    td { padding: 10px 16px; border-bottom: 1px solid rgba(30,52,72,.55); vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    .muted { color: var(--muted); }
+    .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .pill.success { color: #7ee787; background: rgba(46,160,67,.14); }
+    .pill.error { color: #ffa198; background: rgba(248,81,73,.14); }
+    .empty { padding: 26px 18px; color: var(--muted); font-size: 13px; text-align: center; }
+    footer { color: #5b7085; font-size: 12px; text-align: center; padding: 10px 0 30px; }
+    @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } header { padding: 14px 18px; } main { padding: 18px; } nav { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="logo">M</div> MCP Gateway</div>
+    <nav>
+      <a href="/" class="active">Dashboard</a>
+      <a href="/chat">Chat</a>
+      <a href="/docs" target="_blank" rel="noopener">API docs</a>
+    </nav>
+    <div class="auth-slot"></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>System overview</h1>
+        <p>Live health, tools and request activity across every MCP server.</p>
+      </div>
+      <div class="chips">
+        <span class="chip" id="ai-chip"><span class="dot"></span> AI</span>
+        <span class="chip" id="auth-chip"><span class="dot"></span> Auth</span>
+        <span class="chip"><span class="dot" style="background:#9ecbff"></span> <span id="last-updated">loading...</span></span>
+        <button class="btn" id="refresh-btn" type="button">Refresh</button>
+      </div>
+    </div>
+
+    <section class="stats">
+      <div class="stat"><div class="label">Total requests</div><div class="value" id="stat-total">0</div></div>
+      <div class="stat"><div class="label">Successful</div><div class="value green" id="stat-success">0</div></div>
+      <div class="stat"><div class="label">Errors</div><div class="value red" id="stat-error">0</div></div>
+      <div class="stat"><div class="label">Avg latency</div><div class="value" id="stat-latency">0 ms</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>MCP servers</h2>
+        <span class="meta" id="online-count">0 online</span>
+      </div>
+      <div class="server-grid" id="server-grid">
+        <div class="empty">Loading servers...</div>
+      </div>
+    </section>
+
+    <div class="columns">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Available tools</h2>
+          <span class="meta" id="tool-count">0 tools</span>
+        </div>
+        <table>
+          <thead><tr><th>Tool</th><th>Server</th><th>Description</th></tr></thead>
+          <tbody id="tool-rows"><tr><td colspan="3" class="empty">Loading tools...</td></tr></tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Recent requests</h2>
+          <span class="meta">latest 50</span>
+        </div>
+        <table>
+          <thead><tr><th>Time</th><th>Request</th><th>Tool</th><th>Status</th><th>ms</th></tr></thead>
+          <tbody id="log-rows"><tr><td colspan="5" class="empty">Loading logs...</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+
+    <footer>MCP Gateway · Python port · dashboard refreshes every 5 seconds</footer>
+  </main>
+
+  <script src="/static/auth.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var REFRESH_MS = 5000;
+      var busy = false;
+
+      function $(id) { return document.getElementById(id); }
+
+      function esc(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+        });
+      }
+
+      function statusClass(status) {
+        status = String(status || "unknown").toLowerCase();
+        return status === "online" || status === "offline" ? status : "unknown";
+      }
+
+      function fmtMs(value) {
+        var n = Number(value);
+        if (!Number.isFinite(n) || n <= 0) return "—";
+        return Math.round(n) + " ms";
+      }
+
+      function fmtTime(value) {
+        if (!value) return "—";
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return String(value);
+        return date.toLocaleTimeString();
+      }
+
+      function setChip(id, enabled, onText, offText) {
+        var chip = $(id);
+        if (!chip) return;
+        chip.classList.toggle("on", !!enabled);
+        chip.classList.toggle("off", !enabled);
+        chip.lastChild.textContent = " " + (enabled ? onText : offText);
+      }
+
+      async function loadServers() {
+        var response = await apiFetch("/api/servers");
+        if (!response.ok) return;
+        var data = await response.json();
+        var servers = data.servers || [];
+        var grid = $("server-grid");
+        var online = servers.filter(function (s) { return s.status === "online"; }).length;
+        $("online-count").textContent = online + " / " + servers.length + " online";
+
+        if (!servers.length) {
+          grid.innerHTML = '<div class="empty">No servers configured in config.yaml.</div>';
+          return;
+        }
+
+        grid.innerHTML = servers.map(function (server) {
+          var tools = server.tools || [];
+          var chips = tools.slice(0, 6).map(function (tool) {
+            return '<span class="tool-chip">' + esc(tool.name) + "</span>";
+          }).join("");
+          if (tools.length > 6) {
+            chips += '<span class="tool-chip">+' + (tools.length - 6) + " more</span>";
+          }
+          return '<article class="server-card ' + statusClass(server.status) + '">' +
+            '<div class="server-head"><span class="status-dot"></span><strong>' + esc(server.name) + "</strong>" +
+            '<span class="badge">' + esc(server.status || "unknown") + "</span></div>" +
+            '<div class="server-url">' + esc(server.url) + "</div>" +
+            '<div class="server-stats"><span>' + tools.length + " tools</span><span>" + fmtMs(server.latency_ms) + "</span></div>" +
+            '<div class="tool-chips">' + (chips || '<span class="muted" style="font-size:12px">No tools discovered</span>') + "</div>" +
+            "</article>";
+        }).join("");
+      }
+
+      async function loadTools() {
+        var response = await apiFetch("/api/tools");
+        if (!response.ok) return;
+        var data = await response.json();
+        var tools = data.tools || [];
+        $("tool-count").textContent = tools.length + " tools";
+        var rows = $("tool-rows");
+        if (!tools.length) {
+          rows.innerHTML = '<tr><td colspan="3" class="empty">No tools discovered yet. Servers start on port 3001-3008 and are checked every 10 seconds.</td></tr>';
+          return;
+        }
+        rows.innerHTML = tools.map(function (tool) {
+          return "<tr><td><code>" + esc(tool.name) + "</code></td>" +
+            '<td class="muted">' + esc(tool.server_name) + "</td>" +
+            "<td>" + esc(tool.description || "—") + "</td></tr>";
+        }).join("");
+      }
+
+      async function loadStats() {
+        var response = await apiFetch("/api/stats");
+        if (!response.ok) return;
+        var stats = await response.json();
+        $("stat-total").textContent = stats.total_requests || 0;
+        $("stat-success").textContent = stats.success_count || 0;
+        $("stat-error").textContent = stats.error_count || 0;
+        $("stat-latency").textContent = fmtMs(stats.avg_latency_ms);
+      }
+
+      async function loadLogs() {
+        var response = await apiFetch("/api/logs");
+        if (!response.ok) return;
+        var data = await response.json();
+        var logs = data.logs || [];
+        var rows = $("log-rows");
+        if (!logs.length) {
+          rows.innerHTML = '<tr><td colspan="5" class="empty">No requests yet. Try the chat page or POST /mcp/message.</td></tr>';
+          return;
+        }
+        rows.innerHTML = logs.map(function (log) {
+          var status = log.status === "success" ? "success" : "error";
+          return "<tr><td class=\"muted\">" + fmtTime(log.timestamp || log.created_at) + "</td>" +
+            "<td><code>" + esc(log.method || "—") + "</code></td>" +
+            '<td class="muted">' + esc(log.tool_name || "—") + "</td>" +
+            '<td><span class="pill ' + status + '">' + esc(log.status || "unknown") + "</span></td>" +
+            '<td class="muted">' + fmtMs(log.latency_ms) + "</td></tr>";
+        }).join("");
+      }
+
+      async function refresh() {
+        if (busy) return;
+        busy = true;
+        try {
+          await Promise.allSettled([loadServers(), loadTools(), loadStats(), loadLogs()]);
+          $("last-updated").textContent = new Date().toLocaleTimeString();
+        } finally {
+          busy = false;
+        }
+      }
+
+      function applyHealth(health) {
+        setChip("ai-chip", health.ai, "AI ready", "AI off");
+        setChip("auth-chip", health.auth, "Auth on", "Auth off");
+      }
+
+      window.addEventListener("gateway:health", function (event) {
+        applyHealth(event.detail || { ai: false, auth: false });
+      });
+
+      document.addEventListener("DOMContentLoaded", function () {
+        if (window.GATEWAY_HEALTH) applyHealth(window.GATEWAY_HEALTH);
+        $("refresh-btn").addEventListener("click", refresh);
+        refresh();
+        setInterval(refresh, REFRESH_MS);
+      });
+    })();
+  </script>
+</body>
+</html>

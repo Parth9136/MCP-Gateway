@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCP Gateway · Chat</title>
+  <style>
+    :root {
+      --bg: #07111b;
+      --panel: #0e1b28;
+      --panel-2: #102233;
+      --border: #1e3448;
+      --text: #e6edf3;
+      --muted: #8ba3b8;
+      --blue: #1f6feb;
+      --green: #2ea043;
+      --red: #f85149;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(900px 500px at 85% -10%, #12304a 0%, transparent 55%), var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    header {
+      display: flex; align-items: center; gap: 18px; padding: 14px 24px;
+      border-bottom: 1px solid var(--border); background: rgba(7,17,27,.85);
+      backdrop-filter: blur(10px); flex: 0 0 auto; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #1f6feb, #2ea043);
+      display: grid; place-items: center; font-size: 15px; font-weight: 800;
+    }
+    nav { display: flex; gap: 6px; }
+    nav a { padding: 8px 13px; border-radius: 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    nav a.active, nav a:hover { background: #14283a; color: var(--text); }
+    .chat-shell { width: 100%; max-width: 960px; margin: 0 auto; padding: 18px 20px 0; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .chat-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 4px 2px 14px; }
+    .chat-top h1 { margin: 0; font-size: 20px; }
+    .chat-top p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .btn {
+      background: #16324c; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #1c3d5c; }
+    .banner {
+      background: rgba(210,153,34,.12); border: 1px solid rgba(210,153,34,.4);
+      color: #f0c674; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 12px;
+    }
+    .hidden { display: none !important; }
+    .messages { flex: 1 1 auto; overflow-y: auto; padding: 6px 2px 18px; scroll-behavior: smooth; }
+    .empty-state { margin: 8vh auto 0; max-width: 640px; text-align: center; }
+    .empty-state h2 { margin: 0 0 8px; font-size: 24px; }
+    .empty-state p { color: var(--muted); font-size: 14px; margin: 0 0 22px; }
+    .suggestions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
+    .suggestion {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 14px; color: var(--text); font-size: 13px; cursor: pointer; text-align: left;
+      transition: border-color .15s, transform .15s;
+    }
+    .suggestion:hover { border-color: #2b5378; transform: translateY(-1px); }
+    .suggestion span { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .msg { display: flex; margin: 14px 0; }
+    .msg.user { justify-content: flex-end; }
+    .bubble {
+      max-width: 82%; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 15px;
+    }
+    .msg.user .bubble { background: #15324c; border-color: #244b6f; }
+    .author { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+    .body { font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+    .tool-chip {
+      font-size: 11px; color: #9ecbff; background: rgba(31,111,235,.13);
+      border: 1px solid rgba(31,111,235,.3); border-radius: 6px; padding: 2px 6px;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .latency { font-size: 11px; color: var(--muted); }
+    .steps { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+    .steps summary { cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .step { margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .step code { color: #9ecbff; }
+    .step .result { margin-top: 3px; color: #a9bacb; white-space: pre-wrap; word-break: break-word; }
+    .typing .bubble { display: flex; gap: 5px; align-items: center; padding: 14px 16px; }
+    .typing .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: pulse 1.1s infinite ease-in-out; }
+    .typing .dot:nth-child(2) { animation-delay: .15s; }
+    .typing .dot:nth-child(3) { animation-delay: .3s; }
+    @keyframes pulse { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+    .composer-wrap { flex: 0 0 auto; padding: 10px 0 18px; background: linear-gradient(180deg, transparent, var(--bg) 30%); }
+    .composer {
+      display: flex; gap: 10px; align-items: flex-end; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 14px; padding: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.35);
+    }
+    .composer:focus-within { border-color: #2b5378; }
+    textarea {
+      flex: 1; resize: none; border: 0; outline: none; background: transparent; color: var(--text);
+      font-family: inherit; font-size: 14px; line-height: 1.5; padding: 6px 4px; max-height: 160px;
+    }
+    textarea::placeholder { color: #5b7085; }
+    .send {
+      background: var(--blue); color: #fff; border: 0; border-radius: 9px;
+      padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .send:hover { background: #2f81f7; }
+    .send:disabled { opacity: .55; cursor: default; }
+    .hint { color: #5b7085; font-size: 11px; text-align: center; margin-top: 8px; }
+    @media (max-width: 700px) {
+      nav { display: none; }
+      header { padding: 12px 16px; }
+      .chat-shell { padding: 14px 12px 0; }
+      .suggestions { grid-template-columns: 1fr; }
+      .bubble { max-width: 90%; }
+      .empty-state { margin-top: 4vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="logo">M</div> MCP Gateway</div>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/chat" class="active">Chat</a>
+      <a href="/docs" target="_blank" rel="noopener">API docs</a>
+    </nav>
+    <div class="auth-slot"></div>
+  </header>
+
+  <main class="chat-shell">
+    <div class="chat-top">
+      <div>
+        <h1>Chat with your tools</h1>
+        <p>One question, many MCP servers. The agent picks the right tools for you.</p>
+      </div>
+      <button class="btn" id="new-chat" type="button">+ New chat</button>
+    </div>
+
+    <div class="banner hidden" id="ai-banner"></div>
+
+    <div class="messages" id="messages">
+      <div class="empty-state" id="empty-state">
+        <h2>What should we look up?</h2>
+        <p>Weather, GitHub, crypto, news, search, notes and your documents are all connected.</p>
+        <div class="suggestions">
+          <button class="suggestion" data-q="What's the weather in Mumbai right now?">Weather in Mumbai<span>Live conditions via wttr.in</span></button>
+          <button class="suggestion" data-q="Show me the GitHub profile and top repos for torvalds">GitHub profile + repos<span>Profile, stars and languages</span></button>
+          <button class="suggestion" data-q="What is the current price of Bitcoin and Ethereum?">Crypto prices<span>Live USD/INR + 24h change</span></button>
+          <button class="suggestion" data-q="Summarize the top technology news today">Tech headlines<span>Google News RSS</span></button>
+          <button class="suggestion" data-q="Search the web for the latest SpaceX launch">Web search<span>DuckDuckGo instant answers</span></button>
+          <button class="suggestion" data-q="Save a note titled Groceries with content milk, eggs, bread">Save a note<span>SQLite-backed notes</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer-wrap">
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Ask anything — weather, GitHub, crypto, news, docs..."></textarea>
+        <button class="send" id="send" type="submit">Send</button>
+      </form>
+      <div class="hint">Enter to send · Shift + Enter for a new line · answers may use multiple tools</div>
+    </div>
+  </main>
+
+  <script src="/static/auth.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var sessionId = null;
+      var sending = false;
+
+      var messagesEl = document.getElementById("messages");
+      var emptyState = document.getElementById("empty-state");
+      var input = document.getElementById("input");
+      var sendButton = document.getElementById("send");
+      var banner = document.getElementById("ai-banner");
+
+      function scrollToBottom() {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      function hideEmpty() {
+        if (emptyState) emptyState.classList.add("hidden");
+      }
+
+      function addMessage(role, content, meta) {
+        hideEmpty();
+        var wrapper = document.createElement("div");
+        wrapper.className = "msg " + (role === "user" ? "user" : "assistant");
+
+        var bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        var author = document.createElement("div");
+        author.className = "author";
+        author.textContent = role === "user" ? (window.auth && window.auth.username() ? window.auth.username() : "You") : "Assistant";
+
+        var body = document.createElement("div");
+        body.className = "body";
+        body.textContent = content;
+
+        bubble.appendChild(author);
+        bubble.appendChild(body);
+
+        if (meta) {
+          var tools = meta.tools_used || [];
+          if (tools.length || meta.latency_ms) {
+            var metaRow = document.createElement("div");
+            metaRow.className = "meta-row";
+            tools.forEach(function (tool) {
+              var chip = document.createElement("span");
+              chip.className = "tool-chip";
+              chip.textContent = tool;
+              metaRow.appendChild(chip);
+            });
+            if (meta.latency_ms) {
+              var latency = document.createElement("span");
+              latency.className = "latency";
+              latency.textContent = Math.round(meta.latency_ms) + " ms";
+              metaRow.appendChild(latency);
+            }
+            bubble.appendChild(metaRow);
+          }
+
+          var steps = meta.steps || [];
+          if (steps.length) {
+            var details = document.createElement("details");
+            details.className = "steps";
+            var summary = document.createElement("summary");
+            summary.textContent = "Tool details (" + steps.length + ")";
+            details.appendChild(summary);
+            steps.forEach(function (step) {
+              var row = document.createElement("div");
+              row.className = "step";
+              var name = document.createElement("code");
+              name.textContent = step.tool_name || "tool";
+              row.appendChild(name);
+              var args = document.createElement("div");
+              args.textContent = JSON.stringify(step.arguments || {});
+              args.style.opacity = "0.8";
+              row.appendChild(args);
+              var result = document.createElement("div");
+              result.className = "result";
+              var text = String(step.result || "");
+              result.textContent = text.length > 600 ? text.slice(0, 600) + "..." : text;
+              row.appendChild(result);
+              details.appendChild(row);
+            });
+            bubble.appendChild(details);
+          }
+        }
+
+        wrapper.appendChild(bubble);
+        messagesEl.appendChild(wrapper);
+        scrollToBottom();
+        return wrapper;
+      }
+
+      function addTyping() {
+        var wrapper = document.createElement("div");
+        wrapper.className = "msg assistant typing";
+        var bubble = document.createElement("div");
+        bubble.className = "bubble";
+        for (var i = 0; i < 3; i++) {
+          var dot = document.createElement("span");
+          dot.className = "dot";
+          bubble.appendChild(dot);
+        }
+        wrapper.appendChild(bubble);
+        messagesEl.appendChild(wrapper);
+        scrollToBottom();
+        return wrapper;
+      }
+
+      async function ensureSession() {
+        if (sessionId) return sessionId;
+        try {
+          var response = await apiFetch("/api/chat/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: "New Chat" }),
+          });
+          if (response.ok) {
+            var data = await response.json();
+            if (data && data.id) {
+              sessionId = data.id;
+              return sessionId;
+            }
+          }
+        } catch (ignored) {}
+        sessionId = "local-" + Date.now();
+        return sessionId;
+      }
+
+      async function send(text) {
+        text = (text || "").trim();
+        if (!text || sending) return;
+
+        sending = true;
+        sendButton.disabled = true;
+        sendButton.textContent = "Thinking";
+        addMessage("user", text, null);
+        input.value = "";
+        input.style.height = "auto";
+        var typing = addTyping();
+
+        try {
+          var sid = await ensureSession();
+          var response = await apiFetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: text, session_id: sid }),
+          });
+          var data = {};
+          try {
+            data = await response.json();
+          } catch (ignored) {}
+
+          typing.remove();
+          if (!response.ok) {
+            var error = data.error || data.detail || ("Request failed (" + response.status + ")");
+            addMessage("assistant", "⚠️ " + error, null);
+          } else {
+            addMessage("assistant", data.answer || "(empty answer)", data);
+          }
+        } catch (exc) {
+          typing.remove();
+          addMessage("assistant", "⚠️ Network error: " + exc.message, null);
+        } finally {
+          sending = false;
+          sendButton.disabled = false;
+          sendButton.textContent = "Send";
+          input.focus();
+        }
+      }
+
+      function newChat() {
+        sessionId = null;
+        messagesEl.querySelectorAll(".msg").forEach(function (node) { node.remove(); });
+        if (emptyState) emptyState.classList.remove("hidden");
+        input.value = "";
+        input.focus();
+      }
+
+      function applyHealth(health) {
+        if (!health.ai) {
+          banner.classList.remove("hidden");
+          banner.textContent = "AI is not configured. Add GROQ_API_KEY to .env and restart the gateway to enable chat.";
+          input.placeholder = "AI is disabled — configure GROQ_API_KEY to chat";
+        } else {
+          banner.classList.add("hidden");
+        }
+      }
+
+      window.addEventListener("gateway:health", function (event) {
+        applyHealth(event.detail || { ai: false });
+      });
+
+      document.addEventListener("DOMContentLoaded", function () {
+        if (window.GATEWAY_HEALTH) applyHealth(window.GATEWAY_HEALTH);
+
+        document.getElementById("composer").addEventListener("submit", function (event) {
+          event.preventDefault();
+          send(input.value);
+        });
+
+        input.addEventListener("keydown", function (event) {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            send(input.value);
+          }
+        });
+
+        input.addEventListener("input", function () {
+          input.style.height = "auto";
+          input.style.height = Math.min(input.scrollHeight, 160) + "px";
+        });
+
+        document.getElementById("new-chat").addEventListener("click", newChat);
+
+        document.querySelectorAll(".suggestion").forEach(function (button) {
+          button.addEventListener("click", function () {
+            send(button.getAttribute("data-q") || button.textContent);
+          });
+        });
+
+        input.focus();
+      });
+    })();
+  </script>
+</body>
+</html>
